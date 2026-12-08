@@ -111,8 +111,38 @@ public class Airline {
 	public List<List<String>> regions(int r) {
 		List<List<String>> regions = new ArrayList<>();
 		// TODO
+		int numberOfSets = 0;
+		DisjointSet<String> disjointAirports = new DisjointSet<>();
+		for (String airportCode : this.airports.keySet()){
+			disjointAirports.makeSet(airportCode);
+			numberOfSets += 1;
+		}
+
+		List<Flight> ascendingFlights = new ArrayList<>(this.flights);
+		ascendingFlights.sort(Comparator.comparingInt(flight -> flight.duration));
+
+		for (Flight f : ascendingFlights) {
+			if (numberOfSets == r){
+				break;
+			}
+			if (disjointAirports.union(f.origin, f.destination)) {
+				numberOfSets -= 1;
+			}
+		}
+		if (numberOfSets != r){
+			return -1;
+		}
+		// Go through the disjoint set and merge them into List<List<String>>
+		HashMap<String, List<String>> groupings = new HashMap<>();
+		for (String airportCode : this.airports.keySet()){
+			String root = disjointAirports.find(airportCode);
+			groupings.computeIfAbsent(root, k -> new ArrayList<>()).add(airportCode);
+		}
+		regions = new ArrayList<>(groupings.values());
 		return regions;
 	}
+	// Use disjoint sets. Logic --> Start with n separate sets
+	// Then union on the smallest edges until we have r sets
 
 	// Question 4
 	public List<String> largestGroup() {
