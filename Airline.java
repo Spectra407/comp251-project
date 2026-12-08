@@ -11,6 +11,7 @@ import java.util.*;
 public class Airline {
 	private final List<Flight> flights;
 	private final HashMap<String, String> airports;
+	private int time;
 
 
 
@@ -22,7 +23,7 @@ public class Airline {
 	// Question 1
 	public HashMap<String, List<Flight>> buildGraph() {
 		HashMap<String, List<Flight>> graph = new HashMap<>();
-		// TODO
+		// DONE
 		for (String i : this.airports.keySet()){
 			graph.put(i, new ArrayList<Flight>());
 		}
@@ -130,7 +131,7 @@ public class Airline {
 			}
 		}
 		if (numberOfSets != r){
-			return -1;
+			return new ArrayList<>();
 		}
 		// Go through the disjoint set and merge them into List<List<String>>
 		HashMap<String, List<String>> groupings = new HashMap<>();
@@ -146,9 +147,95 @@ public class Airline {
 
 	// Question 4
 	public List<String> largestGroup() {
-		List<String> group = new ArrayList<>();
-		// TODO
-		return group;
+		// First DFS
+		HashMap<String, List<Flight>> graph = buildGraph();
+		HashMap<String, Integer> finishingTimes = DFSFinishTime(graph);
+
+		// Sort in descending finishing time order
+		List<String> order = new ArrayList<>(this.airports.keySet());
+		order.sort((a, b) -> Integer.compare(finishingTimes.get(b), finishingTimes.get(a)));
+
+		// Second DFS on transpose graph
+		HashMap<String, List<Flight>> transpose = buildGraphTranspose();
+		Set<String> visited = new HashSet<>();
+		List<String> largest = new ArrayList<>();
+
+		for (String airport : order) {
+			if (!visited.contains(airport)) {
+				List<String> currentSCC = new ArrayList<>();
+				collectSCC(airport, transpose, visited, currentSCC);
+				if (currentSCC.size() > largest.size()) {
+					largest = currentSCC;
+				}
+			}
+		}
+
+		return largest;
+	}
+
+
+	private HashMap<String, Integer> DFSFinishTime(HashMap<String, List<Flight>> graph){
+		// Init colorMap hashmap of airports
+		HashMap<String, String> colorMap = new HashMap<>();
+		HashMap<String, Integer> finishingTime = new HashMap<>();
+		HashMap<String, Integer> discoveryTime = new HashMap<>();
+
+		this.time = 0;
+
+		for (String i : graph.keySet()){
+			colorMap.put(i, "white");
+			finishingTime.put(i, null);
+			discoveryTime.put(i, null);
+		}
+		for (String i : graph.keySet()){
+			if (colorMap.get(i).equals("white")){
+				DFSVisitFinishTime(i, graph, colorMap, finishingTime, discoveryTime);
+			}
+		}
+		return finishingTime;
+	}
+	// DFSSCC outer loop time complexity of O(n)
+
+	private void DFSVisitFinishTime(String airport, HashMap<String, List<Flight>> graph, HashMap<String, String> colorMap, HashMap<String, Integer> finishingTime, HashMap<String, Integer> discoveryTime){
+		colorMap.put(airport, "grey");
+		this.time += 1;
+		discoveryTime.put(airport, this.time);
+
+		for (Flight flight : graph.get(airport)) {
+			if (colorMap.get(flight.destination).equals("white")){
+				DFSVisitFinishTime(flight.destination, graph, colorMap, finishingTime, discoveryTime);
+			}
+		}
+		colorMap.put(airport, "black");
+		this.time +=1;
+		finishingTime.put(airport, this.time);
+	}
+	// DFSVisitFinishTime time complexity of O(n+m)
+
+	private HashMap<String, List<Flight>> buildGraphTranspose() {
+		HashMap<String, List<Flight>> graph = new HashMap<>();
+
+		for (String i : this.airports.keySet()){
+			graph.put(i, new ArrayList<Flight>());
+		}
+
+		for (Flight f : this.flights){
+			Flight reversedFlight = new Flight(f.id, f.destination, f.origin, f.departure, f.duration, f.capacity, f.profit);
+			graph.get(f.destination).add(reversedFlight);
+		}
+
+		return graph;
+	}
+
+	private void collectSCC(String airport, HashMap<String, List<Flight>> transpose, Set<String> visited, List<String> component) {
+		visited.add(airport);
+		component.add(airport);
+
+		for (Flight flight : transpose.get(airport)) {
+			if (!visited.contains(flight.destination)) {
+				collectSCC(flight.destination, transpose, visited, component);
+			}
+		}
 	}
 
 	// Question 5
