@@ -293,7 +293,97 @@ public class Airline {
 	// Question 6
 	public int maxStudents(String A, String B, int s) {
 		// TODO
-		return 0;
+		// Residual graph
+		if (s == 0){
+			return 0;
+		}
+		HashMap<String, Integer> mapping = new HashMap<>();
+		int index = 0;
+		for (String i : this.airports.keySet()){
+			mapping.put(i, index);
+			index +=1;
+		}
+		int[] from = new int[2*this.flights.size()];
+		int[] to = new int[2*this.flights.size()];
+		long[] capacity = new long[2*this.flights.size()];
+
+		int source = mapping.get(A);
+		int sink = mapping.get(B);
+
+		List<List<Integer>> adjacencyList = new ArrayList<>();
+		for (int i = 0; i < this.airports.size(); i++) {
+			adjacencyList.add(new ArrayList<>());
+		}
+
+		int edgeIndex = 0;
+		for (Flight f: this.flights){
+			int u = mapping.get(f.origin);
+			int v = mapping.get(f.destination);
+			if (u == v){
+				continue;
+			}
+			// forward arc
+			from[edgeIndex] = u;
+			to[edgeIndex] = v;
+			capacity[edgeIndex] = f.capacity;
+			adjacencyList.get(u).add(edgeIndex);
+
+			// backward arc
+			from[edgeIndex+1] = v;
+			to[edgeIndex+1] = u;
+			capacity[edgeIndex+1] = 0;
+			adjacencyList.get(v).add(edgeIndex+1);
+
+			// move index
+			edgeIndex += 2;
+		}
+
+		long totalFlow = 0;
+		while (totalFlow < s){
+			int[] parentEdge = new int[this.airports.size()];
+			Arrays.fill(parentEdge, -1);
+			Queue<Integer> queue = new ArrayDeque<>();
+			queue.add(source);
+			while (!queue.isEmpty() && parentEdge[sink] == -1){
+				int u = queue.poll();
+				for (int e : adjacencyList.get(u)){
+					if (capacity[e] > 0 && to[e] != source && parentEdge[to[e]]==-1){
+						parentEdge[to[e]] = e;
+						queue.add(to[e]);
+						if (to[e] == sink){
+							break;
+						}
+					}
+				}
+			}
+			if (parentEdge[sink] == -1){
+				break;
+			}
+			long bottleneck = s - totalFlow;
+			int v = sink;
+			while (v != source){
+				int e = parentEdge[v];
+				bottleneck = Math.min(bottleneck, capacity[e]);
+				v = from[e];
+			}
+			v = sink;
+			while (v != source){
+				int e = parentEdge[v];
+				int reverseEdge;
+				if (e%2 == 0){
+					reverseEdge = e+1;
+				}
+				else{
+					reverseEdge = e-1;
+				}
+				capacity[e] -= bottleneck;
+				capacity[reverseEdge] += bottleneck;
+				v = from[e];
+			}
+			totalFlow += bottleneck;
+		}
+
+		return (int) totalFlow;
 	}
 
 	// Question 7
