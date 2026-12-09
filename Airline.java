@@ -240,7 +240,53 @@ public class Airline {
 
 	// Question 5
 	public int earliestArrival(String A, String B, int t0, int k) {
-		// TODO
+		// DONE
+		if (A.equals(B)){
+			return t0;
+		}
+		HashMap<String, List<Flight>> graph = this.buildGraph();
+		HashMap<String, Integer> earliest = new HashMap<>();
+		for (String i : graph.keySet()){
+			if (i.equals(A)){
+				earliest.put(i, t0);
+			}
+			else{
+				earliest.put(i, Integer.MAX_VALUE);
+			}
+		}
+		PriorityQueue<Map.Entry<String, Integer>> pq = new PriorityQueue<>(Comparator.comparingInt(Map.Entry::getValue));
+		pq.add(new AbstractMap.SimpleEntry<>(A, t0));
+		while (!pq.isEmpty()){
+			Map.Entry<String, Integer> top = pq.poll();
+			String airport = top.getKey();
+			int time = top.getValue();
+			if (time > earliest.get(airport)){
+				continue;
+			}
+
+			if (airport.equals(B)){
+				return time;
+			}
+			int readyTime;
+			if (airport.equals(A)){
+				readyTime = time;
+			}
+			else{
+				readyTime = time+k;
+			}
+
+			for (Flight f: graph.get(airport)){
+				if (f.departure < readyTime){
+					continue;
+				}
+				if (f.arrival() < earliest.get(f.destination)){
+					earliest.put(f.destination, f.arrival());
+					pq.add(new AbstractMap.SimpleEntry<>(f.destination, f.arrival()));
+				}
+			}
+
+		}
+
 		return -1;
 	}
 
