@@ -388,7 +388,30 @@ public class Airline {
 
 	// Question 7
 	public int bestCrewLoop(String home, int k) {
-		// TODO
-		return 0;
+		// DONE
+		List<Flight> flightsInOrderOfDeparture = new ArrayList<>(this.flights);
+		flightsInOrderOfDeparture.sort(Comparator.comparingInt(flight -> flight.departure));
+		int[] dp = new int[this.flights.size()];
+		Arrays.fill(dp, Integer.MIN_VALUE);
+
+		int best = 0;
+		for (int i=0; i<this.flights.size(); i++){
+			Flight cur = flightsInOrderOfDeparture.get(i);
+			if (cur.origin.equals(home)){
+				dp[i] = cur.profit;
+			}
+			for (int j = 0; j < i; j++){
+				Flight prev = flightsInOrderOfDeparture.get(j);
+				if (dp[j] != Integer.MIN_VALUE && prev.destination.equals(cur.origin) && prev.arrival() + k <= cur.departure){
+					dp[i] = Math.max(dp[i], dp[j] + cur.profit);
+				}
+			}
+			if (cur.destination.equals(home)){
+				best = Math.max(best, dp[i]);
+			}
+		}
+
+
+		return best;
 	}
 }
