@@ -111,7 +111,7 @@ public class Airline {
 	// Question 3
 	public List<List<String>> regions(int r) {
 		List<List<String>> regions = new ArrayList<>();
-		// TODO
+		// DONE
 		int numberOfSets = 0;
 		DisjointSet<String> disjointAirports = new DisjointSet<>();
 		for (String airportCode : this.airports.keySet()){
@@ -130,8 +130,19 @@ public class Airline {
 				numberOfSets -= 1;
 			}
 		}
-		if (numberOfSets != r){
-			return new ArrayList<>();
+		if (numberOfSets > r){
+			String firstAirport = null;
+			for (String airportCode : this.airports.keySet()){
+				if (firstAirport == null){
+					firstAirport = airportCode;
+				}
+				if (numberOfSets == r){
+					break;
+				}
+				if (disjointAirports.union(firstAirport, airportCode)){
+					numberOfSets -= 1;
+				}
+			}
 		}
 		// Go through the disjoint set and merge them into List<List<String>>
 		HashMap<String, List<String>> groupings = new HashMap<>();
@@ -244,44 +255,70 @@ public class Airline {
 		if (A.equals(B)){
 			return t0;
 		}
-		HashMap<String, List<Flight>> graph = this.buildGraph();
-		HashMap<String, Integer> earliest = new HashMap<>();
-		for (String i : graph.keySet()){
-			if (i.equals(A)){
-				earliest.put(i, t0);
-			}
-			else{
-				earliest.put(i, Integer.MAX_VALUE);
-			}
+		int n = this.airports.size();
+		int m = this.flights.size();
+		HashMap<String, Integer> mapping = new HashMap<>(n*2);
+		int index = 0;
+		for (String airport : this.airports.keySet()){
+			mapping.put(airport, index);
+			index += 1;
 		}
-		PriorityQueue<Map.Entry<String, Integer>> pq = new PriorityQueue<>(Comparator.comparingInt(Map.Entry::getValue));
-		pq.add(new AbstractMap.SimpleEntry<>(A, t0));
+		int start = mapping.get(A);
+		int target = mapping.get(B);
+		int[] to = new int[m];
+		int[] dep = new int[m];
+		int[] arr = new int[m];
+		List<List<Integer>> adj = new ArrayList<>(n);
+		for (int i = 0; i < n; i++){
+			adj.add(new ArrayList<>());
+		}
+		int edgeIndex = 0;
+		for (Flight f : this.flights){
+			if (f.departure < t0){
+				continue;
+			}
+			int u = mapping.get(f.origin);
+			int v = mapping.get(f.destination);
+			to[edgeIndex] = v;
+			dep[edgeIndex] = f.departure;
+			arr[edgeIndex] = f.arrival();
+			adj.get(u).add(edgeIndex);
+			edgeIndex += 1;
+		}
+		int[] earliest = new int[n];
+		Arrays.fill(earliest, Integer.MAX_VALUE);
+		earliest[start] = t0;
+
+		PriorityQueue<int[]> pq = new PriorityQueue<>(Comparator.comparingInt(a -> a[1]));
+		pq.add(new int[]{start, t0});
 		while (!pq.isEmpty()){
-			Map.Entry<String, Integer> top = pq.poll();
-			String airport = top.getKey();
-			int time = top.getValue();
-			if (time > earliest.get(airport)){
+			int[] top = pq.poll();
+			int u = top[0];
+			int time = top[1];
+			if (time > earliest[u]){
 				continue;
 			}
 
-			if (airport.equals(B)){
+			if (u == target){
 				return time;
 			}
 			int readyTime;
-			if (airport.equals(A)){
+			if (u == start){
 				readyTime = time;
 			}
 			else{
 				readyTime = time+k;
 			}
 
-			for (Flight f: graph.get(airport)){
-				if (f.departure < readyTime){
+			for (int e : adj.get(u)){
+				if (dep[e] < readyTime){
 					continue;
 				}
-				if (f.arrival() < earliest.get(f.destination)){
-					earliest.put(f.destination, f.arrival());
-					pq.add(new AbstractMap.SimpleEntry<>(f.destination, f.arrival()));
+				int v = to[e];
+				int nextTime = arr[e];
+				if (nextTime < earliest[v]){
+					earliest[v] = nextTime;
+					pq.add(new int[]{v, nextTime});
 				}
 			}
 
@@ -391,23 +428,40 @@ public class Airline {
 		// DONE
 		List<Flight> flightsInOrderOfDeparture = new ArrayList<>(this.flights);
 		flightsInOrderOfDeparture.sort(Comparator.comparingInt(flight -> flight.departure));
-		int[] dp = new int[this.flights.size()];
-		Arrays.fill(dp, Integer.MIN_VALUE);
+
+		int n = this.airports.size();
+		HashMap<String, Integer> mapping = new HashMap<>(n*2);
+		int index = 0;
+		for (String airport : this.airports.keySet()){
+			mapping.put(airport, index);
+			index += 1;
+		}
+		int homeId = mapping.get(home);
+		int[] bestAt = new int[n];
+		Arrays.fill(bestAt, Integer.MIN_VALUE);
+		PriorityQueue<int[]> pending = new PriorityQueue<>(Comparator.comparingInt(a -> a[0]));
 
 		int best = 0;
 		for (int i=0; i<this.flights.size(); i++){
 			Flight cur = flightsInOrderOfDeparture.get(i);
-			if (cur.origin.equals(home)){
-				dp[i] = cur.profit;
+			while (!pending.isEmpty() && pending.peek()[0] <= cur.departure){
+				int[] done = pending.poll();
+				int airportId = done[1];
+				int profit = done[2];
+				bestAt[airportId] = Math.max(bestAt[airportId], profit);
 			}
-			for (int j = 0; j < i; j++){
-				Flight prev = flightsInOrderOfDeparture.get(j);
-				if (dp[j] != Integer.MIN_VALUE && prev.destination.equals(cur.origin) && prev.arrival() + k <= cur.departure){
-					dp[i] = Math.max(dp[i], dp[j] + cur.profit);
+			int originId = mapping.get(cur.origin);
+			int destId = mapping.get(cur.destination);
+			int startProfit = bestAt[originId];
+			if (originId == homeId){
+				startProfit = Math.max(startProfit, 0);
+			}
+			if (startProfit != Integer.MIN_VALUE){
+				int totalProfit = startProfit + cur.profit;
+				pending.add(new int[]{cur.arrival() + k, destId, totalProfit});
+				if (destId == homeId){
+					best = Math.max(best, totalProfit);
 				}
-			}
-			if (cur.destination.equals(home)){
-				best = Math.max(best, dp[i]);
 			}
 		}
 
